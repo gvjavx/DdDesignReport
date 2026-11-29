@@ -1,6 +1,6 @@
 # Riwayat versi
 
-## Belum dirilis
+## 0.4.7 · 30 Nov 2026
 
 - `FromJRXML` mencatat hal yang tidak ikut saat mengimpor `.jrxml` alih-alih melewatinya diam-diam: laporan lebih dari satu kolom (`columnCount > 1`), `style` bawaan (`isDefault="true"`) maupun `style` pada elemen (`reportElement style="..."`), dan format JasperReports 7 (`<element kind="...">`) yang sebelumnya tercatat keliru sebagai elemen `element`.
 
