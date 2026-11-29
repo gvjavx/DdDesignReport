@@ -142,6 +142,14 @@ func (in *jasperIn) template() jsonMap {
 	if page["width"] == 0.0 {
 		page["width"], page["height"] = 595.0, 842.0
 	}
+	if r.num("columnCount") > 1 {
+		in.note("columns are not imported: the detail prints in one column")
+	}
+	for _, s := range r.all("style") {
+		if s.attr("isDefault") == "true" {
+			in.note("style " + cmp.Or(s.attr("name"), "default") + ": its font, colours and borders are not applied")
+		}
+	}
 	bands := jsonMap{}
 	put := func(name string, tag string) *xnode {
 		b := r.child(tag).child("band")
@@ -282,6 +290,9 @@ func (in *jasperIn) elements(parent *xnode, dx, dy float64, out *[]any) {
 		}
 		x, y, w, h := re.num("x")+dx, re.num("y")+dy, re.num("width"), re.num("height")
 		e := jsonMap{"x": x, "y": y, "w": w, "h": h}
+		if s := re.attr("style"); s != "" {
+			in.note("style " + s + ": its font, colours and borders are not applied")
+		}
 		if c := re.attr("forecolor"); hexColor.MatchString(c) {
 			e["color"] = strings.ToLower(c)
 		}
@@ -449,6 +460,9 @@ func (in *jasperIn) elements(parent *xnode, dx, dy float64, out *[]any) {
 			in.note("a sub-report's own .jrxml is not read: import it on its own and copy its bands into the sub-report (" + strings.TrimSpace(n.child("subreportExpression").Text) + ")")
 			e["type"], e["data"] = "subreport", in.listOf(n.child("dataSourceExpression").Text)
 			e["report"] = jsonMap{"bands": jsonMap{"detail": jsonMap{"height": h, "elements": []any{}}}}
+		case "element":
+			in.note("the JasperReports 7 format is not read: its elements are left out")
+			continue
 		default:
 			in.note("the " + n.XMLName.Local + " elements are left out: add them again in the designer")
 			continue

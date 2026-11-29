@@ -1,5 +1,9 @@
 # Riwayat versi
 
+## Belum dirilis
+
+- `FromJRXML` mencatat hal yang tidak ikut saat mengimpor `.jrxml` alih-alih melewatinya diam-diam: laporan lebih dari satu kolom (`columnCount > 1`), `style` bawaan (`isDefault="true"`) maupun `style` pada elemen (`reportElement style="..."`), dan format JasperReports 7 (`<element kind="...">`) yang sebelumnya tercatat keliru sebagai elemen `element`.
+
 ## 0.4.6 · 11 Nov 2026
 
 - Template boleh berisi `"$schema": "https://cdn.jsdelivr.net/npm/ddreport-designer/template.schema.json"`, agar editor seperti VS Code memeriksa dan melengkapinya tanpa pengaturan. Sebelumnya JSON Schema dan `check_template` (MCP) menganggapnya properti yang salah ketik. Pemakaian lewat Go mendapat field `Template.Schema`.

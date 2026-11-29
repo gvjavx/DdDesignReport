@@ -328,3 +328,48 @@ func TestFromJRXMLJasperParts(t *testing.T) {
 		t.Errorf("render: %s", html)
 	}
 }
+
+// multi-column reports, named/default styles and JasperReports 7 <element> tags
+// are each noted once; reports ToJRXML writes produce none of those notes
+func TestFromJRXMLNotes(t *testing.T) {
+	_, notes, err := FromJRXML([]byte(`<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" name="r" pageWidth="595" pageHeight="842" columnCount="2">
+	<style name="Base" isDefault="true" fontName="Serif"/>
+	<style name="Heading" forecolor="#1E3A8A"/>
+	<pageHeader><band height="20">
+		<staticText><reportElement x="0" y="0" width="100" height="20" style="Heading"/><text><![CDATA[A]]></text></staticText>
+		<staticText><reportElement x="100" y="0" width="100" height="20" style="Heading"/><text><![CDATA[B]]></text></staticText>
+	</band></pageHeader>
+	<detail><band height="20">
+		<element kind="staticText" x="0" y="0" width="100" height="20"/>
+		<element kind="textField" x="100" y="0" width="100" height="20"/>
+	</band></detail></jasperReport>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := strings.Join(notes, "\n")
+	if strings.Contains(all, "the element elements") {
+		t.Errorf("misleading element note in %q", notes)
+	}
+	for _, want := range []string{"columns are not imported", "Base", "Heading", "JasperReports 7"} {
+		n := 0
+		for _, note := range notes {
+			if strings.Contains(note, want) {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("want %q in 1 note, got %d: %q", want, n, notes)
+		}
+	}
+	jr, err := ToJRXML([]byte(`{"bands":{"header":{"height":20,"elements":[{"type":"text","w":100,"h":12,"text":"<b>Hi</b>"}]},"detail":{"height":20,"elements":[{"type":"text","w":100,"h":12,"text":"{{name}}"},{"type":"table","y":20,"w":100,"h":20,"cells":[["A","B"]]}]}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, backNotes, err := FromJRXML(jr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(backNotes) > 0 {
+		t.Errorf("notes on ToJRXML report: %q", backNotes)
+	}
+}
