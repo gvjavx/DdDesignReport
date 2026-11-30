@@ -1,6 +1,6 @@
 # DdDesignReport
 
-> Report library: templates are JSON (made in a drag-and-drop designer, or written by hand or by an LLM), and one Go core renders them with data to PDF, HTML, XLSX, XLS, CSV or ESC/POS receipt-printer commands, from Go, Java, Kotlin, Node.js, or any language over HTTP. MIT licensed.
+> Report library: templates are JSON (made in a drag-and-drop designer, or written by hand or by an LLM), and one Go core renders them with data to PDF, HTML, PNG, XLSX, XLS, CSV, plain text or ESC/POS receipt-printer commands (plus JasperReports .jrxml), from Go, Java, Kotlin, Node.js, or any language over HTTP. MIT licensed.
 
 ## Rendering
 

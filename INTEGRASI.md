@@ -126,7 +126,7 @@ app.get('/reports/invoice/:id.pdf', async (req, res) => {
 })
 ```
 
-Format lain: `'xlsx'`, `'xls'`, `'csv'`, `'html'`, `'escpos'` (printer struk), `'txt'`.
+Format lain: `'png'` (satu gambar untuk chat), `'xlsx'`, `'xls'`, `'csv'`, `'html'`, `'jrxml'`, `'escpos'` (printer struk), `'txt'`.
 
 Laravel, lewat server ddreport (Docker) di mesin yang sama atau lain:
 
@@ -182,6 +182,7 @@ Lebar baris mengikuti lebar kertas di template (Struk 58 mm = 32 karakter, 80 mm
 | HTTP `403 requests from other sites are refused` | Render dipanggil langsung dari JavaScript browser. Panggil dari backend Anda; token tidak boleh sampai ke browser. |
 | HTTP `403 set DDREPORT_TOKEN to use this server by a name other than localhost` | Server tanpa token hanya melayani `localhost` dan alamat IP. Untuk nama domain, isi `DDREPORT_TOKEN`. |
 | HTTP `503` dengan `Retry-After` | Antrean render penuh (empat kali jumlah prosesor). Ulangi sebentar lagi, atau tambah server. |
+| HTTP `503` dengan pesan `the report took longer than ...` | Render melebihi batas waktu `DDREPORT_TIMEOUT` (default `2m`). Naikkan `DDREPORT_TIMEOUT`, atau batasi/bagi laporan. |
 | Font di kanvas berbeda dari PDF | Font tambahan harus terdaftar di dua tempat: folder `DDREPORT_FONTS` di server, dan `fonts` + `fontBase` di designer. Lihat [Font](README.md#font). |
 | Serverless (Vercel, Netlify, Lambda) | Menjalankan binary sering dibatasi atau lambat saat mulai. Jalankan server ddreport (Docker) di tempat lain dan panggil lewat HTTP, atau pakai Go langsung. |
 | Laporan besar memakan memori | PDF 100 000 baris butuh ±500 MB. Batasi dengan `DDREPORT_MAX_ROWS`, bagi per periode, atau pakai XLSX/CSV untuk data mentah. |

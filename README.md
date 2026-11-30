@@ -74,7 +74,7 @@ Designer punya ribbon seperti pengolah kata:
 | **Home** | Preview, undo/redo, cut/copy/paste/duplicate, font, ukuran, bold/italic/underline, warna teks, highlight, rata kiri/tengah/kanan/kanan-kiri, rata atas/tengah/bawah, spasi baris, wrap, perataan dan distribusi elemen, urutan depan/belakang |
 | **Insert** | Text box, tabel (baris × kolom), gambar, kotak, garis, chart, barcode/QR, sub-laporan, crosstab, field data (nama field diambil dari data contoh) |
 | **Layout** | Ukuran kertas (A4, A5, Letter, Legal, F4), orientasi, margin per sisi, warna dan gambar latar halaman, urutan data, grouping, pemisah angka, bahasa tanggal, pemisah CSV |
-| **View** | Zoom, penggaris, snap |
+| **View** | Penggaris, snap |
 
 Chart di kanvas digambar dari data contoh (opsi `data`) dengan skala nilai, label, dan format angka seperti hasil cetak. Barcode di kanvas adalah kode yang sama persis dengan hasil cetak (QR dan Code 128, modul demi modul), jadi bisa langsung dipindai; `{{field}}` di dalamnya diisi dari data contoh. Tampilannya menyesuaikan lebar tempat designer dipasang: di layar sempit panel properti pindah ke bawah dan halaman dipaskan ke lebar. Zoom ada di bilah status bawah, dan bisa langsung di kanvas: `Ctrl` + scroll (atau pinch di trackpad) memperbesar di titik kursor, cubit dua jari di layar sentuh, serta `Ctrl` + `=` / `-` / `0`.
 
@@ -84,7 +84,7 @@ Pintasan: `Ctrl+Z` / `Ctrl+Y` (mengetik di satu kolom properti dihitung satu lan
 
 `Ctrl+C` / `Ctrl+X` menaruh elemen terpilih di clipboard sistem, jadi bisa ditempel di designer lain (tab atau laporan lain). Menempel teks biasa membuat text box baru. Untuk tabel, klik sebuah sel lalu pakai tombol di panel properti untuk menyisipkan atau menghapus baris dan kolom di sebelahnya. Klik kanvas kosong untuk mengatur band: tinggi, kepala/kaki halaman hanya di halaman pertama atau terakhir, dan band yang dimulai di halaman baru.
 
-Aplikasi standalone juga punya tombol ekspor PDF, HTML, XLSX, XLS, dan CSV, antarmuka Indonesia lewat `?lang=id`, dan **Mode mudah** yang aktif sejak awal (hapus centangnya untuk semua alat). `Esc` saat mengetik membatalkan; **New** dan **Templates…** bisa dibatalkan dengan `Ctrl+Z`.
+Aplikasi standalone juga punya tombol ekspor PDF, HTML, PNG, XLSX, XLS, CSV, JRXML, TXT, dan ESC/POS, antarmuka Indonesia lewat `?lang=id`, dan **Mode mudah** yang aktif sejak awal (hapus centangnya untuk semua alat). `Esc` saat mengetik membatalkan; **New** dan **Templates…** bisa dibatalkan dengan `Ctrl+Z`.
 
 **My templates** menyimpan template Anda sendiri di samping yang siap pakai: simpan laporan yang sedang dirancang dengan nama, lalu buka, perbarui, ganti nama, atau hapus. Tiap template ikut membawa data contohnya. `ddreport -serve` menyimpannya sebagai satu file JSON per template di folder `ddreport-templates` (ubah dengan `-templates folder`), jadi semua yang membuka server itu melihat daftar yang sama. Setiap kali template ditimpa, versi sebelumnya disimpan (20 terakhir): tombol **History** membuka versi lama, lalu **Update** menjadikannya versi sekarang lagi. Lewat HTTP: `GET /mine`, `PUT /mine/{id}`, `DELETE /mine/{id}`, `GET /mine/{id}/history`, `GET /mine/{id}/history/{versi}`, dengan token yang sama seperti `/render` bila `DDREPORT_TOKEN` diisi. Di image Docker foldernya `/data`: `docker run -v ddreport:/data ...` agar tidak hilang. Halaman yang dibuka tanpa server menyimpannya di browser.
 

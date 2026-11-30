@@ -1,6 +1,6 @@
 # ddreport
 
-Render report templates made in the [DdDesignReport](https://github.com/gvjavx/DdDesignReport) drag-and-drop designer to **PDF, HTML, XLSX, XLS or CSV** from Node.js, or to a JasperReports `.jrxml` with the format `jrxml`.
+Render report templates made in the [DdDesignReport](https://github.com/gvjavx/DdDesignReport) drag-and-drop designer to **PDF, HTML, PNG, XLSX, XLS, CSV, plain text (`txt`) or receipt-printer commands (`escpos`)** from Node.js, or to a JasperReports `.jrxml` with the format `jrxml`.
 
 ```sh
 npm install ddreport

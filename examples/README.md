@@ -67,7 +67,7 @@ java -cp "examples/out/example.jar;examples/out/classes" ExampleKt
 examples/out/ddreport.exe -serve 127.0.0.1:8080
 ```
 
-Buka http://127.0.0.1:8080, klik **Open…** dan pilih `examples/sales.json`. Tempel isi `examples/data.json` ke **Sample data for the preview**, lalu klik **Preview**.
+Buka http://127.0.0.1:8080, klik **Open…** dan pilih `examples/sales.json`. Klik **Sample data**, tempel isi `examples/data.json` ke **Sample data for preview and export (JSON)**, lalu klik **Preview**.
 
 ## HTTP
 

@@ -17,7 +17,7 @@ const designer = createDesigner(document.getElementById('designer'), {
   lang: 'id',                       // optional: Indonesian interface (default 'en')
   theme: 'auto',                    // 'light' (default), 'dark' or 'auto'
   fields: ['name', 'qty', 'price'], // optional: the data's fields, for the Field menu
-  data: sampleData,                 // optional: sample data the charts on the page are drawn from
+  data: sampleData,                 // optional: sample data for the charts on the page, the Field menu (without fields) and the preview's missing-field notice
   preview: async t => (await fetch('/report/preview', { method: 'POST', body: JSON.stringify(t) })).text(),
   simple: true,                     // optional: fewer tools, each button with its name
   hide: ['subreport', 'Layout.Data'], // optional: leave out tabs, groups, commands, settings

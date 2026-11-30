@@ -13,7 +13,7 @@
 
 ## 0.4.5 · 11 Nov 2026
 
-**Keamanan**: binary, paket Node.js/Java, dan image Docker dibangun dengan Go 1.26.11, yang menutup GO-2026-6859 di `net/http` (dipakai `ddreport -serve`). 0.4.4 masih dibangun dengan Go 1.26.10; perbarui bila menjalankan `-serve`. Tidak ada perubahan lain.
+**Keamanan**: binary dan paket Node.js/Java dibangun dengan Go 1.26.11, yang menutup GO-2026-6859 di `net/http` (dipakai `ddreport -serve`). 0.4.4 masih dibangun dengan Go 1.26.10; perbarui bila menjalankan `-serve`. Tidak ada perubahan lain. Koreksi: image Docker 0.4.5 sampai 0.4.7 ternyata masih dibangun dengan Go 1.26.10.
 
 ## 0.4.4 · 11 Nov 2026
 
