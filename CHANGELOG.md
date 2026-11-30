@@ -1,5 +1,9 @@
 # Riwayat versi
 
+## 0.4.8 · 30 Nov 2026
+
+**Keamanan**: image Docker dibangun dengan Go 1.26.11, yang menutup GO-2026-6859 di `net/http`. Image 0.4.5 sampai 0.4.7 masih dibangun dengan Go 1.26.10; perbarui bila menjalankannya. Binary dan paket Node.js/Java tidak terkena. Tidak ada perubahan lain selain dokumentasi.
+
 ## 0.4.7 · 30 Nov 2026
 
 - `FromJRXML` mencatat hal yang tidak ikut saat mengimpor `.jrxml` alih-alih melewatinya diam-diam: laporan lebih dari satu kolom (`columnCount > 1`), `style` bawaan (`isDefault="true"`) maupun `style` pada elemen (`reportElement style="..."`), dan format JasperReports 7 (`<element kind="...">`) yang sebelumnya tercatat keliru sebagai elemen `element`.

@@ -2,7 +2,7 @@
 #   docker run -p 8080:8080 -e DDREPORT_TOKEN=... ghcr.io/gvjavx/ddreport
 # Fonts of your own: mount a folder and set DDREPORT_FONTS to it (node fontpack/download.mjs gets 100 more).
 # The designer's My templates are kept in /data: mount a volume there (-v ddreport:/data) to keep them.
-FROM --platform=$BUILDPLATFORM golang:1.26.10 AS build
+FROM --platform=$BUILDPLATFORM golang:1.26.11 AS build
 ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY . .
