@@ -1,6 +1,6 @@
 # Riwayat versi
 
-## Belum dirilis
+## 0.4.9 · 7 Des 2026
 
 - `FromJRXML` membaca format JasperReports 7 (`<element kind="...">`, band tanpa `<band>`, `<expression>`, `bold="true"`), yang ditulis Jaspersoft Studio 7. Teks, kotak, garis, gambar, frame, `elementGroup`, chart batang/garis/pie, list, QR/Code128, crosstab, sub-laporan, grup, variabel, dan field description ikut seperti dari format JasperReports 6. Sebelumnya semua elemennya dilewati.
 - `FromJRXML` menerapkan `<style>`: font, ukuran, tebal/miring/garis bawah, warna, latar (`mode="Opaque"`), perataan, garis, dan `pattern` diambil dari style elemen, style induknya (`style="..."` pada style), atau style bawaan (`isDefault`) bila elemen tidak menulisnya sendiri. Sebelumnya hanya dicatat sebagai tidak diterapkan. `conditionalStyle` tetap tidak ikut dan dicatat.
