@@ -2,6 +2,8 @@
 
 # DdDesignReport
 
+[![Go Reference](https://pkg.go.dev/badge/github.com/gvjavx/DdDesignReport.svg)](https://pkg.go.dev/github.com/gvjavx/DdDesignReport) [![coverage](https://codecov.io/gh/gvjavx/DdDesignReport/graph/badge.svg)](https://app.codecov.io/gh/gvjavx/DdDesignReport)
+
 A reporting library with a drag-and-drop designer. Templates are designed in the browser, saved as JSON, and rendered by one Go core to **PDF, HTML, PNG, XLSX, XLS, CSV, plain text or receipt-printer commands (ESC/POS)** from Go, Java, Kotlin, Node.js, or any language over HTTP. Templates also go to and from JasperReports (`.jrxml`). MIT licensed.
 
 **For software houses:** embed the designer in your application and your customers change their own invoice header, payslip columns or report-card layout, with no ticket to you. Easy mode, hideable buttons and replaceable interface text suit admins and staff who do not program.

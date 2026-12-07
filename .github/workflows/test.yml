@@ -7,6 +7,9 @@ on:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write # Codecov takes the coverage with an OIDC token, no secret
     strategy:
       fail-fast: false # each system reports its own result
       matrix:
@@ -34,7 +37,16 @@ jobs:
         if: runner.os == 'Linux'
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - name: Go tests
-        run: go test ./...
+        shell: bash # PowerShell would split -coverprofile=coverage.out at the dot
+        run: go test -coverprofile=coverage.out ./...
+      # the coverage report awesome-go and the README badge link to; a Codecov outage does not fail the build
+      - name: Coverage to Codecov
+        if: runner.os == 'Linux' && github.event_name == 'push'
+        uses: codecov/codecov-action@v7
+        with:
+          files: coverage.out
+          disable_search: true
+          use_oidc: true
 
       - name: Build the binary
         shell: bash
