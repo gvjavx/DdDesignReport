@@ -19,17 +19,19 @@ import (
 // Bands, groups (up to six, on a field), sorting, static texts, text fields,
 // boxes, ellipses (as boxes), lines, frames (their contents, and their border
 // as a box), barcodes and pictures embedded as Base64 come over, with fonts,
-// colours, alignment and borders. A text field's expression comes over when it
-// is made of text, fields ($F{} and $P{} become {{field}}), page numbers, row
+// colours, alignment and borders, from the element or else its style (the
+// styles it is based on, or the default style). A text field's expression
+// comes over when it is made of text, fields ($F{} and $P{} become {{field}}), page numbers, row
 // counts, Sum / Average / Lowest / Highest / Count variables of a field,
 // arithmetic, comparisons, && || !, and c ? a : b (as if); its pattern becomes
 // a number or date format. Bar, line and pie charts on a field come over, as do
 // lists (as sub-reports over the list their data source names) and crosstabs
 // (their first row group, column group and measure). What does not, such as
 // other Java, is kept as written in [brackets] and noted, as are a sub-report's
-// own file and pictures from files.
+// own file, pictures from files and conditional styles.
 //
-// A report ToJRXML wrote comes back as the template it was made from, through
+// Both the JasperReports 7 format (<element kind="...">) and the one before it
+// are read. A report ToJRXML wrote comes back as the template it was made from, through
 // the ddreport.* properties it keeps.
 func FromJRXML(jrxml []byte) (template []byte, notes []string, err error) {
 	var root xnode
@@ -39,7 +41,17 @@ func FromJRXML(jrxml []byte) (template []byte, notes []string, err error) {
 	if root.XMLName.Local != "jasperReport" {
 		return nil, nil, fmt.Errorf("ddreport: jrxml: not a JasperReports report (it starts with <%s>)", root.XMLName.Local)
 	}
-	in := &jasperIn{root: &root, fields: map[string]string{}, vars: map[string][2]string{}}
+	jr7(&root)
+	in := &jasperIn{root: &root, fields: map[string]string{}, vars: map[string][2]string{}, styles: map[string]*xnode{}}
+	for _, s := range root.all("style") {
+		in.styles[s.attr("name")] = s
+		if s.attr("isDefault") == "true" {
+			in.defaultStyle = s.attr("name")
+		}
+		if len(s.all("conditionalStyle")) > 0 {
+			in.note("the conditional styles of style " + s.attr("name") + " are left out: use colour from data in the designer")
+		}
+	}
 	for _, f := range root.all("field") {
 		path := strings.TrimSpace(f.child("fieldDescription").Text)
 		if path == "" || strings.ContainsAny(path, "$[]()") {
@@ -123,6 +135,26 @@ type jasperIn struct {
 	vars   map[string][2]string // variable: calculation, expression
 	notes  []string
 	evalAt string // the evaluationTime of the text field being read
+
+	styles       map[string]*xnode
+	defaultStyle string // the style of elements that name none
+}
+
+// chain is an element's style and the styles it is based on, nearest first.
+func (in *jasperIn) chain(re *xnode) []*xnode {
+	var out []*xnode
+	for s := in.styles[cmp.Or(re.attr("style"), in.defaultStyle)]; s != nil && len(out) < 20; s = in.styles[s.attr("style")] {
+		out = append(out, s)
+	}
+	return out
+}
+
+// styled is an element's own attribute, or else the one its style chain gives.
+func styled(chain []*xnode, own, attr string) string {
+	for _, s := range chain {
+		own = cmp.Or(own, s.attr(attr))
+	}
+	return own
 }
 
 func (in *jasperIn) note(s string) {
@@ -144,11 +176,6 @@ func (in *jasperIn) template() jsonMap {
 	}
 	if r.num("columnCount") > 1 {
 		in.note("columns are not imported: the detail prints in one column")
-	}
-	for _, s := range r.all("style") {
-		if s.attr("isDefault") == "true" {
-			in.note("style " + cmp.Or(s.attr("name"), "default") + ": its font, colours and borders are not applied")
-		}
 	}
 	bands := jsonMap{}
 	put := func(name string, tag string) *xnode {
@@ -207,7 +234,7 @@ func (in *jasperIn) template() jsonMap {
 		expr := strings.TrimSpace(g.child("groupExpression").Text)
 		field, ok := in.fieldOf(expr)
 		if !ok || len(by) >= 6 {
-			in.note("a group on " + expr + " is left out: only groups on a field, up to six, come over")
+			in.note("a group on " + cmp.Or(expr, "no expression") + " is left out, with its bands: only groups on a field, up to six, come over")
 			continue
 		}
 		by = append(by, field)
@@ -290,13 +317,11 @@ func (in *jasperIn) elements(parent *xnode, dx, dy float64, out *[]any) {
 		}
 		x, y, w, h := re.num("x")+dx, re.num("y")+dy, re.num("width"), re.num("height")
 		e := jsonMap{"x": x, "y": y, "w": w, "h": h}
-		if s := re.attr("style"); s != "" {
-			in.note("style " + s + ": its font, colours and borders are not applied")
-		}
-		if c := re.attr("forecolor"); hexColor.MatchString(c) {
+		chain := in.chain(re)
+		if c := styled(chain, re.attr("forecolor"), "forecolor"); hexColor.MatchString(c) {
 			e["color"] = strings.ToLower(c)
 		}
-		if c := re.attr("backcolor"); hexColor.MatchString(c) && re.attr("mode") == "Opaque" {
+		if c := styled(chain, re.attr("backcolor"), "backcolor"); hexColor.MatchString(c) && styled(chain, re.attr("mode"), "mode") == "Opaque" {
 			e["fill"] = strings.ToLower(c)
 		}
 		if cond := strings.TrimSpace(re.child("printWhenExpression").Text); cond != "" {
@@ -306,7 +331,14 @@ func (in *jasperIn) elements(parent *xnode, dx, dy float64, out *[]any) {
 				in.note("a print-when expression is left out: " + cond)
 			}
 		}
-		if pen := in.pen(n); pen > 0 {
+		pen := in.pen(n.child("box"))
+		for _, s := range chain {
+			if pen == 0 {
+				pen = in.pen(s.child("box"))
+			}
+		}
+
+		if pen > 0 {
 			e["border"] = pen
 		}
 		switch n.XMLName.Local {
@@ -315,12 +347,12 @@ func (in *jasperIn) elements(parent *xnode, dx, dy float64, out *[]any) {
 			if h, err := strconv.ParseFloat(props["ddreport.h"], 64); err == nil { // as designed, before ToJRXML made room for Jasper's line
 				e["h"] = h
 			}
-			in.textStyle(n.child("textElement"), e)
+			in.textStyle(n.child("textElement"), chain, e)
 			if n.XMLName.Local == "staticText" {
 				e["text"] = in.markup(n.child("text").Text, n.child("textElement").attr("markup"))
 			} else {
 				in.evalAt = n.attr("evaluationTime")
-				e["text"] = in.markup(in.expression(strings.TrimSpace(n.child("textFieldExpression").Text), n.attr("pattern")), n.child("textElement").attr("markup"))
+				e["text"] = in.markup(in.expression(strings.TrimSpace(n.child("textFieldExpression").Text), styled(chain, n.attr("pattern"), "pattern")), n.child("textElement").attr("markup"))
 				if n.attr("textAdjust") == "StretchHeight" || n.attr("isStretchWithOverflow") == "true" {
 					e["grow"] = true
 				}
@@ -331,17 +363,12 @@ func (in *jasperIn) elements(parent *xnode, dx, dy float64, out *[]any) {
 			}
 			e["type"] = "rect"
 			if _, ok := e["border"]; !ok {
-				e["border"] = 1.0
-				if pen := n.child("graphicElement").child("pen"); pen.attr("lineWidth") != "" {
-					e["border"] = pen.num("lineWidth")
-				}
+				e["border"] = lineWidth(n, chain)
 			}
 		case "line":
 			e["type"] = "line"
-			if pen := n.child("graphicElement").child("pen"); pen.attr("lineWidth") != "" {
-				e["border"] = pen.num("lineWidth")
-			} else if _, ok := e["border"]; !ok {
-				e["border"] = 1.0
+			if _, ok := e["border"]; !ok || n.child("graphicElement").child("pen").attr("lineWidth") != "" {
+				e["border"] = lineWidth(n, chain)
 			}
 			switch {
 			case w > 1 && h > 1 && n.attr("direction") == "BottomUp":
@@ -404,7 +431,7 @@ func (in *jasperIn) elements(parent *xnode, dx, dy float64, out *[]any) {
 			e["type"] = "barcode"
 			in.evalAt = ""
 			e["text"] = in.expression(strings.TrimSpace(code.child("codeExpression").Text), "")
-		case "reportElement", "property", "":
+		case "reportElement", "property", "box", "":
 			continue
 		case "barChart", "bar3DChart", "stackedBarChart", "stackedBar3DChart", "lineChart", "pieChart", "pie3DChart":
 			kind := map[string]string{"lineChart": "line", "pieChart": "pie", "pie3DChart": "pie"}[n.XMLName.Local]
@@ -460,8 +487,8 @@ func (in *jasperIn) elements(parent *xnode, dx, dy float64, out *[]any) {
 			in.note("a sub-report's own .jrxml is not read: import it on its own and copy its bands into the sub-report (" + strings.TrimSpace(n.child("subreportExpression").Text) + ")")
 			e["type"], e["data"] = "subreport", in.listOf(n.child("dataSourceExpression").Text)
 			e["report"] = jsonMap{"bands": jsonMap{"detail": jsonMap{"height": h, "elements": []any{}}}}
-		case "element":
-			in.note("the JasperReports 7 format is not read: its elements are left out")
+		case "elementGroup":
+			in.elements(n, dx, dy, out)
 			continue
 		default:
 			in.note("the " + n.XMLName.Local + " elements are left out: add them again in the designer")
@@ -478,9 +505,8 @@ var (
 	jasperRef     = regexp.MustCompile(`\$([FPV])\{([^}]+)\}`)
 )
 
-// pen is an element's border: its box's pen, as wide as the widest of its sides.
-func (in *jasperIn) pen(n *xnode) float64 {
-	box := n.child("box")
+// pen is the border a box gives: its pen, as wide as the widest of its sides.
+func (in *jasperIn) pen(box *xnode) float64 {
 	w := box.child("pen").num("lineWidth")
 	for _, side := range []string{"topPen", "leftPen", "bottomPen", "rightPen"} {
 		w = max(w, box.child(side).num("lineWidth"))
@@ -488,15 +514,34 @@ func (in *jasperIn) pen(n *xnode) float64 {
 	return w
 }
 
-func (in *jasperIn) textStyle(te *xnode, e jsonMap) {
-	if a := map[string]string{"Center": "center", "Right": "right", "Justified": "justify"}[te.attr("textAlignment")]; a != "" {
+// lineWidth is the width of a box's or line's pen, 1 when neither it nor its style sets one.
+func lineWidth(n *xnode, chain []*xnode) float64 {
+	w := n.child("graphicElement").child("pen").attr("lineWidth")
+	for _, s := range chain {
+		w = cmp.Or(w, s.child("pen").attr("lineWidth"))
+	}
+
+	if f, err := strconv.ParseFloat(w, 64); err == nil {
+		return f
+	}
+
+	return 1
+}
+
+func (in *jasperIn) textStyle(te *xnode, chain []*xnode, e jsonMap) {
+	// styles write hTextAlign, those from before JasperReports 6 hAlign
+	align := styled(chain, styled(chain, te.attr("textAlignment"), "hTextAlign"), "hAlign")
+	if a := map[string]string{"Center": "center", "Right": "right", "Justified": "justify"}[align]; a != "" {
 		e["align"] = a
 	}
-	if a := map[string]string{"Middle": "middle", "Bottom": "bottom"}[te.attr("verticalAlignment")]; a != "" {
+
+	valign := styled(chain, styled(chain, te.attr("verticalAlignment"), "vTextAlign"), "vAlign")
+	if a := map[string]string{"Middle": "middle", "Bottom": "bottom"}[valign]; a != "" {
 		e["valign"] = a
 	}
+
 	font := te.child("font")
-	if f := font.attr("fontName"); f != "" {
+	if f := styled(chain, font.attr("fontName"), "fontName"); f != "" {
 		switch f {
 		case "SansSerif", "Arial", "Helvetica", "DejaVu Sans":
 		case "Serif", "Times New Roman", "DejaVu Serif":
@@ -508,11 +553,12 @@ func (in *jasperIn) textStyle(te *xnode, e jsonMap) {
 		}
 	}
 	e["fontSize"] = 10.0
-	if s := font.num("size"); s > 0 {
+	if s, _ := strconv.ParseFloat(styled(chain, font.attr("size"), "fontSize"), 64); s > 0 {
 		e["fontSize"] = s
 	}
+
 	for attr, key := range map[string]string{"isBold": "bold", "isItalic": "italic", "isUnderline": "underline"} {
-		if font.attr(attr) == "true" {
+		if styled(chain, font.attr(attr), attr) == "true" {
 			e[key] = true
 		}
 	}
@@ -893,7 +939,7 @@ func (in *jasperIn) condition(expr string) (string, bool) {
 	}
 	s := strings.NewReplacer("==", "=", "&&", " and ", "||", " or ", `"`, "'").Replace(expr)
 	s = jasperRef.ReplaceAllStringFunc(s, func(ref string) string { return in.path(jasperRef.FindStringSubmatch(ref)[2]) })
-	if strings.ContainsAny(s, "$!?{};") || strings.Contains(s, ".equals") {
+	if strings.ContainsAny(s, "$!?{};%") || strings.Contains(s, ".equals") {
 		return "", false
 	}
 	return s, true
@@ -947,4 +993,116 @@ func stringLiteral(t string) (string, bool) {
 		return "", false
 	}
 	return strings.NewReplacer(`\n`, "\n", `\t`, "\t", `\"`, `"`, `\'`, "'", `\\`, `\`).Replace(t[1 : len(t)-1]), true
+}
+
+// jr7 rewrites a report in the JasperReports 7 format as the format before it, which
+// the rest of the import reads: <element kind="textField" x="0" fontSize="9" bold="true">
+// becomes <textField><reportElement x="0"/><textElement><font size="9" isBold="true"/>, a
+// section such as <title height="50"> gets its <band> back, and <expression> the name it
+// had where it stands. A report in the older format has none of these and stays as it is.
+func jr7(root *xnode) {
+	for i := range root.Nodes {
+		n := &root.Nodes[i]
+		switch n.XMLName.Local {
+		case "style":
+			for j, a := range n.Attrs {
+				if old := map[string]string{"default": "isDefault", "bold": "isBold", "italic": "isItalic", "underline": "isUnderline"}[a.Name.Local]; old != "" {
+					n.Attrs[j].Name.Local = old
+				}
+			}
+		case "field", "parameter":
+			rename(n, "description", n.XMLName.Local+"Description")
+		case "variable":
+			rename(n, "expression", "variableExpression")
+		case "group":
+			rename(n, "expression", "groupExpression")
+		case "title", "pageHeader", "columnHeader", "columnFooter", "pageFooter", "lastPageFooter", "summary", "noData", "background":
+			if n.attr("height") != "" && n.child("band").XMLName.Local == "" {
+				n.Nodes = []xnode{{XMLName: xml.Name{Local: "band"}, Attrs: n.Attrs, Nodes: n.Nodes}}
+			}
+		}
+		jr7Elements(n)
+	}
+}
+
+// jr7Elements rewrites the <element> tags in n and under it.
+func jr7Elements(n *xnode) {
+	for i := range n.Nodes {
+		if n.Nodes[i].XMLName.Local == "element" {
+			jr7Element(&n.Nodes[i])
+		}
+		jr7Elements(&n.Nodes[i])
+	}
+}
+
+func jr7Element(n *xnode) {
+	kind := n.attr("kind")
+	re := xnode{XMLName: xml.Name{Local: "reportElement"}}
+	font := xnode{XMLName: xml.Name{Local: "font"}}
+	text := xnode{XMLName: xml.Name{Local: "textElement"}}
+	var attrs []xml.Attr
+	for _, a := range n.Attrs {
+		switch k := a.Name.Local; k {
+		case "kind":
+		case "x", "y", "width", "height", "forecolor", "backcolor", "mode", "style":
+			re.Attrs = append(re.Attrs, a)
+		case "fontName", "fontSize", "bold", "italic", "underline":
+			a.Name.Local = map[string]string{"fontName": "fontName", "fontSize": "size", "bold": "isBold", "italic": "isItalic", "underline": "isUnderline"}[k]
+			font.Attrs = append(font.Attrs, a)
+		case "hTextAlign", "vTextAlign", "markup":
+			a.Name.Local = map[string]string{"hTextAlign": "textAlignment", "vTextAlign": "verticalAlignment", "markup": "markup"}[k]
+			text.Attrs = append(text.Attrs, a)
+		default:
+			attrs = append(attrs, a)
+		}
+	}
+
+	nodes := []xnode{re}
+	for _, c := range n.Nodes {
+		switch c.XMLName.Local {
+		case "printWhenExpression", "property":
+			nodes[0].Nodes = append(nodes[0].Nodes, c)
+			continue
+		case "expression":
+			c.XMLName.Local = cmp.Or(map[string]string{"textField": "textFieldExpression", "image": "imageExpression", "subreport": "subreportExpression"}[kind], "expression")
+		case "pen":
+			c = xnode{XMLName: xml.Name{Local: "graphicElement"}, Nodes: []xnode{c}}
+		case "dataset": // a chart's: category series, or a pie's key and value
+			if c.attr("kind") == "pie" {
+				c = xnode{XMLName: xml.Name{Local: "pieDataset"}, Nodes: c.child("series").Nodes}
+				break
+			}
+			c.XMLName.Local = c.attr("kind") + "Dataset"
+			rename(&c, "series", "categorySeries")
+		case "plot":
+			c = xnode{XMLName: xml.Name{Local: n.attr("chartType") + "Plot"}, Nodes: []xnode{c}}
+		case "component": // <component kind="list"> or kind="barcode4j:QRCode"
+			k := c.attr("kind")
+			c.XMLName.Local = k[strings.LastIndex(k, ":")+1:]
+			rename(&c, "contents", "listContents")
+		case "rowGroup", "columnGroup":
+			rename(c.child("bucket"), "expression", "bucketExpression")
+		case "measure":
+			rename(&c, "expression", "measureExpression")
+		}
+		nodes = append(nodes, c)
+	}
+
+	if len(text.Attrs) > 0 || len(font.Attrs) > 0 {
+		text.Nodes = []xnode{font}
+		nodes = append(nodes, text)
+	}
+
+	n.XMLName.Local = map[string]string{"component": "componentElement", "chart": n.attr("chartType") + "Chart"}[kind]
+	n.XMLName.Local = cmp.Or(n.XMLName.Local, kind)
+	n.Attrs, n.Nodes = attrs, nodes
+}
+
+// rename gives n's children called from the name to.
+func rename(n *xnode, from, to string) {
+	for i := range n.Nodes {
+		if n.Nodes[i].XMLName.Local == from {
+			n.Nodes[i].XMLName.Local = to
+		}
+	}
 }

@@ -1,5 +1,11 @@
 # Riwayat versi
 
+## Belum dirilis
+
+- `FromJRXML` membaca format JasperReports 7 (`<element kind="...">`, band tanpa `<band>`, `<expression>`, `bold="true"`), yang ditulis Jaspersoft Studio 7. Teks, kotak, garis, gambar, frame, `elementGroup`, chart batang/garis/pie, list, QR/Code128, crosstab, sub-laporan, grup, variabel, dan field description ikut seperti dari format JasperReports 6. Sebelumnya semua elemennya dilewati.
+- `FromJRXML` menerapkan `<style>`: font, ukuran, tebal/miring/garis bawah, warna, latar (`mode="Opaque"`), perataan, garis, dan `pattern` diambil dari style elemen, style induknya (`style="..."` pada style), atau style bawaan (`isDefault`) bila elemen tidak menulisnya sendiri. Sebelumnya hanya dicatat sebagai tidak diterapkan. `conditionalStyle` tetap tidak ikut dan dicatat.
+- Perbaikan impor: `<box>` pada frame tidak lagi dicatat sebagai elemen yang dilewati; `printWhenExpression` dengan `%` (sisa bagi) dicatat dan dilewati, sebelumnya menjadi `showIf` yang tidak bisa dihitung sehingga elemennya tercetak di setiap baris; grup tanpa ekspresi dicatat sebagai "no expression".
+
 ## 0.4.8 · 30 Nov 2026
 
 **Keamanan**: image Docker dibangun dengan Go 1.26.11, yang menutup GO-2026-6859 di `net/http`. Image 0.4.5 sampai 0.4.7 masih dibangun dengan Go 1.26.10; perbarui bila menjalankannya. Binary dan paket Node.js/Java tidak terkena. Tidak ada perubahan lain selain dokumentasi.

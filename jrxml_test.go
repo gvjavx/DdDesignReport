@@ -329,28 +329,20 @@ func TestFromJRXMLJasperParts(t *testing.T) {
 	}
 }
 
-// multi-column reports, named/default styles and JasperReports 7 <element> tags
+// multi-column reports, conditional styles and print-when with Java we lack (%)
 // are each noted once; reports ToJRXML writes produce none of those notes
 func TestFromJRXMLNotes(t *testing.T) {
 	_, notes, err := FromJRXML([]byte(`<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" name="r" pageWidth="595" pageHeight="842" columnCount="2">
-	<style name="Base" isDefault="true" fontName="Serif"/>
-	<style name="Heading" forecolor="#1E3A8A"/>
+	<style name="Heading" forecolor="#1E3A8A"><conditionalStyle><conditionExpression><![CDATA[$V{PAGE_NUMBER} > 1]]></conditionExpression><style forecolor="#FF0000"/></conditionalStyle></style>
 	<pageHeader><band height="20">
 		<staticText><reportElement x="0" y="0" width="100" height="20" style="Heading"/><text><![CDATA[A]]></text></staticText>
 		<staticText><reportElement x="100" y="0" width="100" height="20" style="Heading"/><text><![CDATA[B]]></text></staticText>
-	</band></pageHeader>
-	<detail><band height="20">
-		<element kind="staticText" x="0" y="0" width="100" height="20"/>
-		<element kind="textField" x="100" y="0" width="100" height="20"/>
-	</band></detail></jasperReport>`))
+		<rectangle><reportElement x="200" y="0" width="10" height="10"><printWhenExpression><![CDATA[$F{id} % 10 == 0]]></printWhenExpression></reportElement></rectangle>
+	</band></pageHeader></jasperReport>`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	all := strings.Join(notes, "\n")
-	if strings.Contains(all, "the element elements") {
-		t.Errorf("misleading element note in %q", notes)
-	}
-	for _, want := range []string{"columns are not imported", "Base", "Heading", "JasperReports 7"} {
+	for _, want := range []string{"columns are not imported", "conditional styles of style Heading", "print-when expression is left out: $F{id} % 10"} {
 		n := 0
 		for _, note := range notes {
 			if strings.Contains(note, want) {
@@ -371,5 +363,138 @@ func TestFromJRXMLNotes(t *testing.T) {
 	}
 	if len(backNotes) > 0 {
 		t.Errorf("notes on ToJRXML report: %q", backNotes)
+	}
+}
+
+// an element takes what its own attributes leave out from its style, the styles that
+// style is based on, or the default style when it names none
+func TestFromJRXMLStyles(t *testing.T) {
+	b, notes, err := FromJRXML([]byte(`<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" name="r" pageWidth="595" pageHeight="842">
+	<style name="Base" isDefault="true" fontName="Serif" fontSize="8"/>
+	<style name="Heading" style="Base" forecolor="#1E3A8A" backcolor="#F1F5F9" mode="Opaque" isBold="true" hTextAlign="Center" vTextAlign="Middle"><box><pen lineWidth="0.5"/></box></style>
+	<style name="Money" pattern="#,##0.00" hAlign="Right"/>
+	<style name="Thick"><pen lineWidth="2"/></style>
+	<field name="amount" class="java.math.BigDecimal"/>
+	<pageHeader><band height="40">
+		<staticText><reportElement x="0" y="0" width="100" height="20" style="Heading"/><textElement><font size="12" isBold="false"/></textElement><text><![CDATA[A]]></text></staticText>
+		<staticText><reportElement x="0" y="20" width="100" height="20"/><text><![CDATA[B]]></text></staticText>
+	</band></pageHeader>
+	<detail><band height="20">
+		<textField><reportElement x="0" y="0" width="100" height="20" style="Money"/><textFieldExpression><![CDATA[$F{amount}]]></textFieldExpression></textField>
+		<rectangle><reportElement x="100" y="0" width="50" height="20" style="Thick"/></rectangle>
+	</band></detail></jasperReport>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(notes) > 0 {
+		t.Errorf("notes: %q", notes)
+	}
+
+	var tpl struct {
+		Bands map[string]struct{ Elements []map[string]any }
+	}
+	if err := json.Unmarshal(b, &tpl); err != nil {
+		t.Fatal(err)
+	}
+
+	header, detail := tpl.Bands["header"].Elements, tpl.Bands["detail"].Elements
+	for i, c := range []struct {
+		el   map[string]any
+		want map[string]any
+	}{
+		{header[0], map[string]any{"text": "A", "font": "Times", "fontSize": 12.0, "bold": nil, "color": "#1e3a8a", "fill": "#f1f5f9", "align": "center", "valign": "middle", "border": 0.5}},
+		{header[1], map[string]any{"text": "B", "font": "Times", "fontSize": 8.0, "bold": nil, "color": nil, "border": nil}},
+		{detail[0], map[string]any{"text": "{{amount:2}}", "align": "right", "font": nil, "fontSize": 10.0}},
+		{detail[1], map[string]any{"type": "rect", "border": 2.0}},
+	} {
+		for k, v := range c.want {
+			if c.el[k] != v {
+				t.Errorf("element %d: %s = %v, want %v", i, k, c.el[k], v)
+			}
+		}
+	}
+}
+
+// a report in the JasperReports 7 format, as Jaspersoft's own samples write it
+func TestFromJRXMLJasperReports7(t *testing.T) {
+	b, notes, err := FromJRXML([]byte(`<jasperReport name="r" pageWidth="595" pageHeight="842" leftMargin="20" rightMargin="20" topMargin="30" bottomMargin="30">
+	<style name="Sans" default="true" fontName="DejaVu Serif" fontSize="8.0"/>
+	<style name="Bold" style="Sans" bold="true"/>
+	<field name="country" class="java.lang.String"/>
+	<field name="freight" class="java.lang.Double"><description><![CDATA[order.freight]]></description></field>
+	<field name="lines" class="java.util.List"/>
+	<variable name="freightSum" calculation="Sum" class="java.lang.Double"><expression><![CDATA[$F{freight}]]></expression></variable>
+	<group name="countryGroup"><expression><![CDATA[$F{country}]]></expression>
+		<groupHeader><band height="15">
+			<element kind="textField" x="10" y="2" width="150" height="11" style="Bold"><expression><![CDATA["Country: " + $F{country}]]></expression></element>
+		</band></groupHeader>
+	</group>
+	<title height="40">
+		<element kind="elementGroup">
+			<element kind="line" x="0" y="0" width="555" height="1"><pen lineWidth="0.5"/></element>
+		</element>
+		<element kind="staticText" x="180" y="5" width="375" height="35" forecolor="#1E3A8A" fontSize="22.0" bold="true" hTextAlign="Right" vTextAlign="Middle"><text><![CDATA[Order List]]></text></element>
+	</title>
+	<detail><band height="13">
+		<element kind="rectangle" mode="Opaque" x="0" y="4" width="10" height="10" backcolor="#FF0000"><printWhenExpression><![CDATA[$F{freight} > 100]]></printWhenExpression><pen lineWidth="2.0"/></element>
+		<element kind="textField" x="235" y="0" width="35" height="11" pattern="#,##0.00" hTextAlign="Right"><expression><![CDATA[$F{freight}]]></expression></element>
+	</band></detail>
+	<pageFooter height="30">
+		<element kind="frame" mode="Opaque" x="0" y="5" width="555" height="25" backcolor="#C0C0C0">
+			<element kind="textField" x="0" y="5" width="100" height="20" evaluationTime="Report"><expression><![CDATA[$V{PAGE_NUMBER}]]></expression></element>
+			<box><pen lineWidth="1.0"/></box>
+		</element>
+	</pageFooter>
+	<summary height="300">
+		<element kind="textField" x="0" y="0" width="200" height="20"><expression><![CDATA[$V{freightSum}]]></expression></element>
+		<element kind="chart" chartType="bar" x="0" y="20" width="200" height="100" evaluationTime="Report">
+			<dataset kind="category"><series><seriesExpression><![CDATA["s"]]></seriesExpression><categoryExpression><![CDATA[$F{country}]]></categoryExpression><valueExpression><![CDATA[$F{freight}]]></valueExpression></series></dataset>
+			<plot orientation="Horizontal"/>
+		</element>
+		<element kind="chart" chartType="pie" x="200" y="20" width="200" height="100">
+			<dataset kind="pie"><series><keyExpression><![CDATA[$F{country}]]></keyExpression><valueExpression><![CDATA[$F{freight} * 2]]></valueExpression></series></dataset>
+			<plot/>
+		</element>
+		<element kind="component" x="0" y="130" width="100" height="100">
+			<component kind="barcode4j:QRCode"><codeExpression><![CDATA["INV-" + $F{country}]]></codeExpression></component>
+		</element>
+		<element kind="component" x="100" y="130" width="300" height="20">
+			<component kind="list"><datasetRun subDataset="items"><dataSourceExpression><![CDATA[new JRBeanCollectionDataSource($F{lines})]]></dataSourceExpression></datasetRun>
+				<contents height="20" width="300"><element kind="textField" x="0" y="0" width="100" height="20"><expression><![CDATA[$F{name}]]></expression></element></contents>
+			</component>
+		</element>
+		<element kind="crosstab" x="0" y="240" width="300" height="60">
+			<rowGroup name="r" width="80"><bucket class="java.lang.String"><expression><![CDATA[$F{country}]]></expression></bucket></rowGroup>
+			<columnGroup name="c" height="20"><bucket class="java.lang.String"><expression><![CDATA[$F{country}]]></expression></bucket></columnGroup>
+			<measure name="m" calculation="Sum" class="java.lang.Double"><expression><![CDATA[$F{freight}]]></expression></measure>
+		</element>
+	</summary>
+</jasperReport>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		`"groupBy": "country"`, `"text": "Country: {{country}}"`, `"bold": true`, `"font": "Times"`,
+		`"pages": "first"`, `"type": "line"`, `"border": 0.5`,
+		`"text": "Order List"`, `"fontSize": 22`, `"align": "right"`, `"valign": "middle"`, `"color": "#1e3a8a"`,
+		`"showIf": "order.freight > 100"`, `"fill": "#ff0000"`, `"border": 2`,
+		`"text": "{{order.freight:2}}"`, `"fill": "#c0c0c0"`, `"text": "{{sum(order.freight)}}"`,
+		`"chart": "hbar"`, `"label": "country"`, `"value": "order.freight"`, `"chart": "pie"`, `"value": "order.freight * 2"`,
+		`"format": "qr"`, `"text": "INV-{{country}}"`,
+		`"type": "subreport"`, `"data": "lines"`, `"text": "{{name}}"`,
+		`"type": "crosstab"`, `"rowField": "country"`, `"measure": "sum(order.freight)"`,
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %s in\n%s", want, s)
+		}
+	}
+	if len(notes) > 0 {
+		t.Errorf("notes: %q", notes)
+	}
+
+	data := map[string]any{"lines": []any{map[string]any{"name": "Kopi"}}, "rows": []map[string]any{{"country": "Jawa", "order": map[string]any{"freight": 150}}}}
+	if html := string(render(t, b, data, "html")); !strings.Contains(html, "Country: Jawa") || !strings.Contains(html, "150.00") || !strings.Contains(html, "Kopi") {
+		t.Errorf("render: %s", html)
 	}
 }
